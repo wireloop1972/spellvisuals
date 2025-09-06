@@ -108,6 +108,47 @@ positions.array[i3 + 2] = radius * Math.sin(angle);
 - **Automatic Cleanup**: Effects removed when complete
 - **Memory Management**: Proper disposal of geometries and materials
 
+## ⚡ Advanced Shader Integration (Planned)
+
+### **Custom GLSL Shaders for Enhanced Effects**
+Research indicates significant potential for shader-based enhancements:
+
+#### **Lightning Effects Implementation**
+- **Procedural Generation**: Use Perlin noise and Fractal Brownian Motion for realistic lightning paths
+- **Distance Field Textures**: Create smooth, scalable lightning bolts with proper branching
+- **Shader Functions**: Utilize `step()` and `smoothstep()` for sharp cores and soft edges
+- **Animation System**: Time-based parameters for flickering and strike progression
+
+#### **Three.js Shader Integration**
+```typescript
+// Custom Lightning Shader Material
+const lightningMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    time: { value: 0.0 },
+    intensity: { value: 1.0 },
+    color: { value: new THREE.Color(0x88ccff) },
+    noiseScale: { value: 2.0 }
+  },
+  vertexShader: lightningVertexShader,
+  fragmentShader: lightningFragmentShader,
+  transparent: true,
+  blending: THREE.AdditiveBlending
+});
+```
+
+#### **Advanced Particle Shaders**
+- **GPU-Accelerated Particles**: Move particle calculations to vertex/fragment shaders
+- **Instanced Rendering**: Render thousands of particles efficiently
+- **Custom Attributes**: Per-particle properties (lifetime, velocity, color variation)
+- **Post-Processing Effects**: Bloom, glow, and distortion shaders
+
+### **Planned Shader Enhancements**
+1. **Lightning Bolt Spell**: Procedural electric arcs with branching
+2. **Enhanced Fire Effects**: Volumetric flames with heat distortion
+3. **Ice Crystallization**: Geometric ice shard generation
+4. **Acid Corrosion**: Dynamic surface dissolution effects
+5. **Force Distortion**: Reality-bending visual warping
+
 ## 🎯 Result
 
 The spell effects now provide:
@@ -116,5 +157,6 @@ The spell effects now provide:
 - **Dynamic animations** - realistic motion with turbulence
 - **Consistent caster feedback** - bluish-green aura regardless of spell
 - **Smooth performance** - 60fps animation loop
+- **Shader-Ready Architecture** - Prepared for advanced GLSL integration
 
-The system maintains the expandable architecture while delivering the visual improvements requested. All effects now look more professional and less "bulky" while providing better directional feedback for spell targeting.
+The system maintains the expandable architecture while delivering the visual improvements requested. All effects now look more professional and less "bulky" while providing better directional feedback for spell targeting. The foundation is set for advanced shader-based effects including procedural lightning generation.

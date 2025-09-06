@@ -491,15 +491,228 @@ monitor.onFPSChange((fps) => {
 });
 ```
 
+## Advanced Shader Integration
+
+### Custom GLSL Shaders
+
+The system is architected to support advanced shader-based effects using Three.js ShaderMaterial and RawShaderMaterial.
+
+#### Shader Architecture
+
+```typescript
+interface ShaderConfig {
+  vertexShader: string;
+  fragmentShader: string;
+  uniforms: Record<string, THREE.IUniform>;
+  attributes?: Record<string, THREE.BufferAttribute>;
+  defines?: Record<string, any>;
+}
+
+class AdvancedShaderSystem {
+  createLightningShader(config: LightningConfig): THREE.ShaderMaterial;
+  createVolumetricShader(config: VolumetricConfig): THREE.ShaderMaterial;
+  createDistortionShader(config: DistortionConfig): THREE.ShaderMaterial;
+}
+```
+
+#### Lightning Effects Implementation
+
+Based on research into procedural lightning generation and shader techniques:
+
+##### **Procedural Lightning Generation**
+```glsl
+// Fragment Shader for Lightning Bolt
+uniform float time;
+uniform vec3 startPos;
+uniform vec3 endPos;
+uniform float intensity;
+uniform float noiseScale;
+
+// Perlin noise function for realistic branching
+float noise(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+// Fractal Brownian Motion for complex patterns
+float fbm(vec2 p) {
+    float value = 0.0;
+    float amplitude = 0.5;
+    for (int i = 0; i < 6; i++) {
+        value += amplitude * noise(p);
+        p *= 2.0;
+        amplitude *= 0.5;
+    }
+    return value;
+}
+
+void main() {
+    vec2 uv = gl_FragCoord.xy / resolution.xy;
+    
+    // Create main lightning path
+    float mainBolt = createLightningPath(uv, startPos, endPos, time);
+    
+    // Add branching using FBM
+    float branches = fbm(uv * noiseScale + time * 0.1);
+    
+    // Combine with step/smoothstep for sharp core and soft edges
+    float lightning = step(0.02, mainBolt) * smoothstep(0.0, 0.05, branches);
+    
+    // Apply glow and color
+    vec3 color = vec3(0.5, 0.8, 1.0) * intensity;
+    gl_FragColor = vec4(color * lightning, lightning);
+}
+```
+
+##### **Lightning Bolt Spell Implementation**
+```typescript
+class LightningBoltEffect extends SpellEffect {
+  private lightningMaterial: THREE.ShaderMaterial;
+  private lightningGeometry: THREE.PlaneGeometry;
+  
+  constructor(startPos: THREE.Vector3, endPos: THREE.Vector3) {
+    this.lightningMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        time: { value: 0.0 },
+        startPos: { value: startPos },
+        endPos: { value: endPos },
+        intensity: { value: 1.0 },
+        noiseScale: { value: 2.0 },
+        branchingFactor: { value: 0.3 }
+      },
+      vertexShader: lightningVertexShader,
+      fragmentShader: lightningFragmentShader,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    
+    // Create multiple segments for realistic arcing
+    this.createLightningSegments();
+  }
+  
+  private createLightningSegments(): void {
+    const segments = this.generateLightningPath(this.startPos, this.endPos);
+    segments.forEach(segment => {
+      const geometry = new THREE.PlaneGeometry(segment.width, segment.length);
+      const mesh = new THREE.Mesh(geometry, this.lightningMaterial);
+      mesh.position.copy(segment.position);
+      mesh.lookAt(segment.direction);
+      this.add(mesh);
+    });
+  }
+  
+  public animate(deltaTime: number): void {
+    this.lightningMaterial.uniforms.time.value += deltaTime;
+    
+    // Add flickering effect
+    const flicker = Math.random() * 0.3 + 0.7;
+    this.lightningMaterial.uniforms.intensity.value = flicker;
+    
+    // Regenerate path occasionally for dynamic effect
+    if (Math.random() < 0.1) {
+      this.regenerateLightningPath();
+    }
+  }
+}
+```
+
+#### Advanced Particle Shaders
+
+##### **GPU-Accelerated Particle System**
+```typescript
+class GPUParticleSystem {
+  private particleShader: THREE.ShaderMaterial;
+  private particleGeometry: THREE.BufferGeometry;
+  
+  constructor(particleCount: number) {
+    // Create instanced geometry for performance
+    this.particleGeometry = new THREE.InstancedBufferGeometry();
+    
+    // Per-particle attributes
+    const positions = new Float32Array(particleCount * 3);
+    const velocities = new Float32Array(particleCount * 3);
+    const lifetimes = new Float32Array(particleCount);
+    const sizes = new Float32Array(particleCount);
+    
+    this.particleGeometry.setAttribute('position', new THREE.InstancedBufferAttribute(positions, 3));
+    this.particleGeometry.setAttribute('velocity', new THREE.InstancedBufferAttribute(velocities, 3));
+    this.particleGeometry.setAttribute('lifetime', new THREE.InstancedBufferAttribute(lifetimes, 1));
+    this.particleGeometry.setAttribute('size', new THREE.InstancedBufferAttribute(sizes, 1));
+    
+    this.particleShader = new THREE.ShaderMaterial({
+      uniforms: {
+        time: { value: 0.0 },
+        deltaTime: { value: 0.016 },
+        gravity: { value: new THREE.Vector3(0, -9.8, 0) },
+        turbulence: { value: 0.5 }
+      },
+      vertexShader: gpuParticleVertexShader,
+      fragmentShader: gpuParticleFragmentShader
+    });
+  }
+}
+```
+
+### Post-Processing Pipeline
+
+#### Bloom and Glow Effects
+```typescript
+class SpellPostProcessor {
+  private bloomPass: UnrealBloomPass;
+  private composer: EffectComposer;
+  
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    this.composer = new EffectComposer(renderer);
+    this.composer.addPass(new RenderPass(scene, camera));
+    
+    // Bloom for magical glow
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      1.5,  // strength
+      0.4,  // radius
+      0.85  // threshold
+    );
+    this.composer.addPass(this.bloomPass);
+  }
+  
+  public enhanceSpellEffect(spellType: string): void {
+    switch (spellType) {
+      case 'lightning':
+        this.bloomPass.strength = 2.0;
+        this.bloomPass.threshold = 0.1;
+        break;
+      case 'fire':
+        this.bloomPass.strength = 1.5;
+        this.bloomPass.threshold = 0.3;
+        break;
+    }
+  }
+}
+```
+
 ## Future Enhancements
 
 ### Planned Features
 
-1. **Advanced Particle Systems**: Fluid dynamics, smoke simulation
-2. **Shader Effects**: Custom GLSL shaders for unique spells
-3. **Sound Integration**: Spatial audio for spell effects
-4. **Networking**: Multiplayer spell synchronization
-5. **AI Integration**: Procedural spell effect generation
+1. **Advanced Shader Effects**: 
+   - **Lightning Bolt**: Procedural electric arcs with realistic branching
+   - **Volumetric Rendering**: 3D fire, smoke, and magical auras
+   - **Distortion Effects**: Reality-warping force spells
+   - **Crystallization**: Dynamic ice formation and shattering
+
+2. **Enhanced Particle Systems**: 
+   - **GPU Compute Shaders**: Physics simulation on GPU
+   - **Fluid Dynamics**: Realistic water and acid effects
+   - **Smoke Simulation**: Volumetric smoke and vapor
+
+3. **Post-Processing Pipeline**:
+   - **Bloom and HDR**: Enhanced magical glow effects
+   - **Screen-Space Reflections**: Realistic surface interactions
+   - **Temporal Anti-Aliasing**: Smooth particle rendering
+
+4. **Sound Integration**: Spatial audio for spell effects
+5. **Networking**: Multiplayer spell synchronization
+6. **AI Integration**: Procedural spell effect generation
 
 ### Extension Points
 
@@ -507,8 +720,9 @@ The system is designed for easy extension:
 
 - **New Elements**: Add to `SpellElement` type and element configs
 - **New Targeting Modes**: Extend `TargetingMode` and add geometry builders
-- **Custom Effects**: Implement `EffectBuilder` interface
+- **Custom Shaders**: Implement `ShaderEffect` interface
 - **Performance Profiles**: Add quality presets for different hardware
+- **Shader Library**: Modular GLSL shader components for reuse
 
 ## Conclusion
 
