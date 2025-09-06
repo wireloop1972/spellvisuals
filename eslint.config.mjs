@@ -19,6 +19,20 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
     ],
+    rules: {
+      // Coding standards
+      "max-len": ["error", { "code": 100, "ignoreUrls": true }],
+      "indent": ["error", 2],
+      "prefer-arrow-callback": "error",
+      "arrow-spacing": "error",
+      // React specific
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+      // TypeScript specific
+      "@typescript-eslint/no-unused-vars": "error",
+      "@typescript-eslint/explicit-function-return-type": "off",
+      "@typescript-eslint/no-explicit-any": "warn",
+    },
   },
 ];
 
