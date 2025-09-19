@@ -4,6 +4,14 @@
 
 This document provides comprehensive documentation for the spell targeting and visual effects system implemented in the Three.js/React battlemap application. The system is designed to be expandable, performant, and visually impressive while maintaining clean code architecture.
 
+## 🆕 Recent Updates (Current Session)
+
+### **Acid Splash Improvements** ✅
+- **Fixed geometric wireframe lines** in sphere AoE targeting - now uses smooth translucent spheres
+- **Fixed casting trigger issues** - sphere spells now cast reliably when clicking after targeting
+- **Enhanced targeting logic** with proper range validation and improved user feedback
+- **Improved visual quality** with layered sphere, ground circle, and rim indicators
+
 ## Table of Contents
 
 1. [Architecture Overview](#architecture-overview)
@@ -95,11 +103,24 @@ The system supports multiple targeting modes:
 
 - **`single`**: Single target (Fire Bolt, Eldritch Blast)
 - **`cone`**: Cone area of effect (Burning Hands, Cone of Cold)
-- **`sphere`**: Spherical area (Fireball, Ice Storm)
+- **`sphere`**: Spherical area (Fireball, Ice Storm, **Acid Splash**)
 - **`cylinder`**: Cylindrical area (Flame Strike)
 - **`line`**: Line area of effect (Lightning Bolt)
 - **`self`**: Self-targeting (Shield, Mage Armor)
 - **`touch`**: Touch range (Cure Wounds, Inflict Wounds)
+
+### Currently Implemented Spells
+
+#### **Working Spells** ✅
+1. **Fire Bolt** - Single target projectile with fire effects
+2. **Burning Hands** - 15-foot cone AoE with fire particles
+3. **Cone of Cold** - 60-foot cone AoE with ice effects
+4. **Acid Splash** - 5-foot radius sphere AoE with acid effects (Recently Fixed)
+
+#### **Spell Behaviors**
+- **Single Target**: Click directly on entities within range
+- **Cone AoE**: Move mouse to aim, click when entities show yellow rings
+- **Sphere AoE**: Move mouse to target location, click anywhere within range (entities in splash radius take damage)
 
 ### Coordinate System
 
@@ -132,7 +153,7 @@ right_end = [end_width_half, 0, range_units]
 
 #### Area of Effect Visualization
 - **Cone**: Flat triangle with outline (Burning Hands)
-- **Sphere**: Wireframe sphere outline
+- **Sphere**: Smooth translucent sphere with ground circle and rim (Acid Splash) - **No wireframe lines**
 - **Cylinder**: Wireframe cylinder outline
 - **Line**: Flat rectangular plane
 
@@ -466,6 +487,8 @@ createSelectionRing(
 2. **Effects not visible**: Check particle count and quality settings
 3. **Performance issues**: Lower quality setting or reduce particle budget
 4. **Targeting not working**: Verify raycasting and entity bounds
+5. **✅ FIXED: Acid Splash geometric lines**: Updated `createSphereAoE()` to use smooth meshes instead of `EdgesGeometry`
+6. **✅ FIXED: Acid Splash not casting**: Updated ground click logic to allow sphere spells without requiring affected entities
 
 ### Debug Tools
 

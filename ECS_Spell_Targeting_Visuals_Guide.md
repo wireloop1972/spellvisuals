@@ -1,6 +1,15 @@
 ### ECS Battlemap Spell Targeting Visuals — Developer Guide
 
-This document specifies the entities, components, systems, and Three.js guidelines to build a standalone sandbox for spell targeting and casting visuals. It matches the current ECS structures so you can later drop visuals back into the main system without schema mismatches.
+This document specifies the entities, components, systems, and Three.js guidelines to build a standalone sandbox for spell targeting and casting visuals with modern GPU-accelerated animations. It matches the current ECS structures so you can later drop visuals back into the main system without schema mismatches.
+
+## 🚀 New Animation Architecture (2024)
+
+The spell system now includes a modern **GPU-accelerated animation engine** with:
+- **Custom vertex/fragment shaders** for particle animation
+- **Smooth interpolation and easing functions**
+- **Real-time particle physics** with gravity, turbulence, and velocity
+- **Professional visual effects** with 60fps performance
+- **Quality scaling** from 200 to 2000 particles based on hardware
 
 ### Goals
 - **Align** with existing ECS components/systems used by the battlemap.
@@ -120,9 +129,42 @@ export interface SelectionComponent {
 - `SpellMetadataSystem` (existing): loads and caches spell data once per session; exposes computed flags like `targetingType`, `rangeFeet`, `aoeSizeFeet`.
 - `TargetingVisualizationSystem` (new): reads `TargetingPreviewComponent` + metadata to render range/aim/aoe meshes.
 - `SelectionRenderSystem` (new): renders selection rings and highlights for chosen entities.
+- `AnimatedSpellSystem` (new): **GPU-accelerated particle animation system** with custom shaders for realistic spell effects.
+- `ProfessionalSpellSystem` (existing): handles spell targeting logic and basic visual effects.
 - `ECSRenderSystem` (existing): draws grid, entities, lights, fog.
 
+### Animation System Architecture
+
+```typescript
+// Modern GPU-accelerated particle system
+export class AnimatedSpellSystem {
+  // Custom vertex shader for particle physics
+  private vertexShader: string; // Handles position, velocity, gravity, turbulence
+  
+  // Custom fragment shader for visual effects  
+  private fragmentShader: string; // Handles color mixing, glow effects, fade
+  
+  // Real-time animation updates
+  public updateAnimations(): void; // Called every frame (60fps)
+}
+
+// Animation configuration
+interface AnimatedSpellConfig {
+  type: 'projectile' | 'cone_aoe' | 'sphere_aoe' | 'line_aoe' | 'caster_aura';
+  element: SpellElement; // Fire, ice, lightning, acid, etc.
+  particleCount: number; // 200-2000 based on quality
+  lifetime: number; // Effect duration in seconds
+  startPosition: THREE.Vector3;
+  endPosition?: THREE.Vector3;
+  direction?: THREE.Vector3;
+  speed: number; // Particle velocity
+  spread: number; // Particle dispersion
+}
+```
+
 ### Three.js Visual Guidelines
+
+#### Traditional Geometry (Static Visuals)
 - Grid: cell size 1 (5 ft per square). Ground y ≈ 0.0–0.02.
 - Selection ring: `THREE.RingGeometry(inner=radius-0.02, outer=radius, segments=64)`.
 - Range preview: disc using `THREE.CylinderGeometry(radius, radius, 0.02)` placed at caster y.
@@ -131,6 +173,15 @@ export interface SelectionComponent {
 - Sphere AoE: `SphereGeometry(radius=aoeUnits)` at aim; lift slightly for visibility.
 - Cylinder AoE: `CylinderGeometry(radius=aoeUnits, height=0.2)` centered at ground.
 - Materials: use `transparent: true`, `opacity: 0.25`, emissive color by damage type; disable `depthWrite` for overlays.
+
+#### Modern GPU Animation (Dynamic Effects)
+- **Particle Systems**: Use `THREE.Points` with `BufferGeometry` for thousands of particles
+- **Custom Shaders**: Vertex shaders handle physics, fragment shaders handle visuals
+- **Animation Loop**: Update shader uniforms every frame for real-time effects
+- **Quality Scaling**: Adjust particle count (200-2000) based on performance
+- **Physics Simulation**: GPU-calculated gravity, turbulence, velocity, and fade
+- **Professional Textures**: Procedurally generated with radial gradients and noise
+- **Blending Modes**: `AdditiveBlending` for fire/lightning, `NormalBlending` for ice/acid
 
 Damage color palette (align with combat visuals):
 

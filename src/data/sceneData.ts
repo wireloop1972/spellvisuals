@@ -115,7 +115,6 @@ export const entities: Entity[] = [
       character: {
         type: 'character',
         name: 'Goblin',
-        type: 'monster',
         level: 1,
         armorClass: 15,
         speed: 6,
@@ -166,7 +165,6 @@ export const entities: Entity[] = [
       character: {
         type: 'character',
         name: 'Goblin 2',
-        type: 'monster',
         level: 1,
         armorClass: 15,
         speed: 6,

@@ -41,6 +41,7 @@ export class SpellEffectsSystem {
   private scene: THREE.Scene;
   private activeEffects: Map<string, THREE.Group> = new Map();
   private animatedEffects: Map<string, { particles: THREE.Points; startTime: number; config: SpellEffectConfig }> = new Map();
+  private fadeOutEffects: Map<string, { effect: THREE.Group; startTime: number; duration: number; originalOpacity: number }> = new Map();
   private damageTextPool: Text[] = [];
   private activeDamageTexts: Text[] = [];
   private effectQuality: EffectQuality = 'medium';
@@ -70,7 +71,7 @@ export class SpellEffectsSystem {
       }
     },
     lightning: {
-      colors: ['#eab308', '#fbbf24', '#ffffff'],
+      colors: ['#00bfff', '#87ceeb', '#ffffff'], // Electric blue-white lightning
       shaderUniforms: {
         electric_arc: 0.8,
         glow_intensity: 1.5,
@@ -210,10 +211,11 @@ export class SpellEffectsSystem {
       }
     });
     
-    // Auto-cleanup after effect lifetime
+    // Professional fade-out instead of abrupt cleanup
+    const fadeOutDuration = 2.0; // 2 second fade-out
     setTimeout(() => {
-      this.removeEffect(effectId);
-    }, effectConfig.lifetime * 1000);
+      this.startFadeOut(effectId, fadeOutDuration);
+    }, (effectConfig.lifetime - fadeOutDuration) * 1000);
     
     return effectId;
   }
@@ -236,10 +238,11 @@ export class SpellEffectsSystem {
     this.scene.add(effectGroup);
     this.activeEffects.set(effectId, effectGroup);
     
-    // Auto-cleanup
+    // Professional fade-out for caster aura
+    const fadeOutDuration = 1.0; // 1 second fade-out
     setTimeout(() => {
-      this.removeEffect(effectId);
-    }, duration * 1000);
+      this.startFadeOut(effectId, fadeOutDuration);
+    }, (duration - fadeOutDuration) * 1000);
     
     return effectId;
   }
@@ -412,11 +415,8 @@ export class SpellEffectsSystem {
         break;
       case 'cone_aoe':
         const coneParticles = this.createConeParticles(config);
-        // Rotate cone particles to align with direction
-        if (config.direction) {
-          const angle = Math.atan2(config.direction.x, config.direction.z);
-          coneParticles.rotation.y = angle;
-        }
+        // Direction is already baked into particle positions and velocities
+        // No rotation needed since we calculated world-space coordinates
         group.add(coneParticles);
         break;
       case 'sphere_aoe':
@@ -506,18 +506,23 @@ export class SpellEffectsSystem {
     const sizes = new Float32Array(config.particle_count);
     const lifetimes = new Float32Array(config.particle_count);
     
-    // Get cone range from shader params, default to 3.0
+    // Get cone range and direction from config using CODE-BASED calculations
     const coneRange = config.shader_params.cone_range || 3.0;
+    const direction = config.direction || new THREE.Vector3(0, 0, 1);
     const isIce = config.element === 'ice';
     const isAcid = config.element === 'acid';
     
-    // Generate cone particles with proper direction alignment
+    // Calculate cone angle using CODE (60 degree cone = π/3 radians)
+    const coneHalfAngle = Math.PI / 6; // 30 degrees (half of 60)
+    
+    // Generate cone particles with PROPER direction alignment using CODE
     for (let i = 0; i < config.particle_count; i++) {
-      // Random position within cone (60 degree cone, variable range)
+      // Calculate distance and angle using CODE-BASED approach
       const distance = Math.random() * coneRange;
-      const angle = (Math.random() - 0.5) * Math.PI / 3; // 60 degree cone
+      const spreadAngle = (Math.random() - 0.5) * coneHalfAngle * 2; // ±30 degrees
+      const rotationAngle = Math.random() * Math.PI * 2; // 0-360 degrees
       
-      // Height variation based on element
+      // Height variation based on element (CODE-BASED)
       let height;
       if (isIce) {
         height = Math.random() * 0.2; // Ice stays lower, more horizontal
@@ -527,12 +532,16 @@ export class SpellEffectsSystem {
         height = Math.random() * 0.3; // Default
       }
       
-      // Position in cone space (pointing forward along Z-axis)
-      positions[i * 3] = distance * Math.sin(angle);
-      positions[i * 3 + 1] = height;
-      positions[i * 3 + 2] = distance * Math.cos(angle);
+      // Calculate world-space position using trigonometry (CODE-BASED)
+      const baseAngle = Math.atan2(direction.x, direction.z);
+      const particleAngle = baseAngle + spreadAngle;
+      const spread = distance * Math.tan(Math.abs(spreadAngle));
       
-      // Velocity outward with element-specific behavior
+      positions[i * 3] = distance * Math.sin(particleAngle) + Math.cos(rotationAngle) * spread;
+      positions[i * 3 + 1] = height;
+      positions[i * 3 + 2] = distance * Math.cos(particleAngle) + Math.sin(rotationAngle) * spread;
+      
+      // Calculate velocity using CODE-BASED directional approach
       let velocityMagnitude;
       if (isIce) {
         velocityMagnitude = 4 + Math.random() * 6; // Ice moves faster, more directed
@@ -542,9 +551,11 @@ export class SpellEffectsSystem {
         velocityMagnitude = 3 + Math.random() * 4; // Default fire
       }
       
-      velocities[i * 3] = positions[i * 3] * velocityMagnitude * 0.8;
+      // Calculate velocity direction using same angle as position (CONSISTENT DIRECTION)
+      const particleAngle = baseAngle + spreadAngle;
+      velocities[i * 3] = Math.sin(particleAngle) * velocityMagnitude;
       velocities[i * 3 + 1] = height * 2 + Math.random() * (isAcid ? 2.5 : 1.5); // More upward for acid bubbles
-      velocities[i * 3 + 2] = positions[i * 3 + 2] * velocityMagnitude;
+      velocities[i * 3 + 2] = Math.cos(particleAngle) * velocityMagnitude;
       
       // Color with element-specific variation
       const colorIndex = Math.floor(Math.random() * config.colors.length);
@@ -729,7 +740,7 @@ export class SpellEffectsSystem {
 
   private createParticleMaterial(config: SpellEffectConfig): THREE.PointsMaterial {
     return new THREE.PointsMaterial({
-      size: config.size_range[1],
+      size: config.size_range[1] * 1.5, // Larger particles for better visibility
       sizeAttenuation: true,
       transparent: true,
       opacity: 0.9,
@@ -737,8 +748,75 @@ export class SpellEffectsSystem {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       alphaTest: 0.1, // Better alpha handling
-      fog: false // Particles not affected by fog
+      fog: false, // Particles not affected by fog
+      map: this.createProfessionalTexture(config.element) // Add professional texture
     });
+  }
+  
+  /**
+   * Create professional particle texture based on element
+   */
+  private createProfessionalTexture(element: SpellElement): THREE.Texture {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+    
+    const elementConfig = this.elementConfigs[element];
+    const primaryColor = elementConfig.colors[0];
+    
+    // Create radial gradient for smooth particle appearance
+    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    
+    if (element === 'fire') {
+      gradient.addColorStop(0, '#ffffff'); // Hot white center
+      gradient.addColorStop(0.2, '#ffff88');
+      gradient.addColorStop(0.4, primaryColor);
+      gradient.addColorStop(0.7, '#ff4400');
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    } else if (element === 'ice') {
+      gradient.addColorStop(0, '#ffffff'); // Crystalline white center
+      gradient.addColorStop(0.3, primaryColor);
+      gradient.addColorStop(0.6, '#87ceeb');
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    } else if (element === 'lightning') {
+      gradient.addColorStop(0, '#ffffff'); // Bright electric center
+      gradient.addColorStop(0.1, '#00bfff'); // Electric blue
+      gradient.addColorStop(0.4, '#87ceeb'); // Sky blue
+      gradient.addColorStop(0.8, '#1e90ff'); // Deeper blue
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    } else if (element === 'acid') {
+      gradient.addColorStop(0, primaryColor);
+      gradient.addColorStop(0.4, '#7cfc00');
+      gradient.addColorStop(0.7, '#32cd32');
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    } else {
+      // Default for other elements
+      gradient.addColorStop(0, '#ffffff');
+      gradient.addColorStop(0.3, primaryColor);
+      gradient.addColorStop(0.7, primaryColor);
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    }
+    
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+    
+    // Add subtle noise for realism
+    const imageData = ctx.getImageData(0, 0, 128, 128);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const noise = (Math.random() - 0.5) * 10;
+      data[i] = Math.max(0, Math.min(255, data[i] + noise));     // R
+      data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise)); // G
+      data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise)); // B
+    }
+    ctx.putImageData(imageData, 0, 0);
+    
+    const texture = new THREE.Texture(canvas);
+    texture.needsUpdate = true;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    return texture;
   }
 
   private getDamageTextFromPool(): Text | null {
@@ -816,6 +894,9 @@ export class SpellEffectsSystem {
    */
   public updateAnimations(): void {
     const currentTime = Date.now();
+    
+    // Update fade-out animations
+    this.updateFadeOutAnimations();
     
     for (const [effectId, animData] of this.animatedEffects.entries()) {
       const elapsed = (currentTime - animData.startTime) / 1000; // Convert to seconds
@@ -945,11 +1026,13 @@ export class SpellEffectsSystem {
         positions.array[i3 + 2] = radius * Math.sin(angle);
       }
       
-      // Fade out particles over time
-      if (colors && progress > 0.7) {
-        const fadeProgress = (progress - 0.7) / 0.3;
-        const alpha = 1.0 - fadeProgress;
-        // Assuming colors are RGB, we can't directly set alpha, but we can dim the colors
+      // Professional fade out particles over time with smooth easing
+      if (colors && progress > 0.6) {
+        const fadeProgress = (progress - 0.6) / 0.4; // Start fade at 60% progress
+        // Professional ease-out cubic curve
+        const easedProgress = 1 - Math.pow(1 - fadeProgress, 3);
+        const alpha = 1.0 - easedProgress;
+        // Smooth color dimming with professional easing
         colors.array[i3] *= alpha;
         colors.array[i3 + 1] *= alpha;
         colors.array[i3 + 2] *= alpha;
@@ -986,7 +1069,76 @@ export class SpellEffectsSystem {
     this.effectQuality = quality;
   }
 
+  /**
+   * Start professional fade-out animation
+   */
+  private startFadeOut(effectId: string, duration: number = 2.0): void {
+    const effect = this.activeEffects.get(effectId);
+    if (!effect) return;
+    
+    // Store original opacity for smooth fade
+    let originalOpacity = 1.0;
+    effect.traverse((child) => {
+      if (child instanceof THREE.Points || child instanceof THREE.Mesh) {
+        const material = child.material as THREE.Material;
+        if (material && 'opacity' in material) {
+          originalOpacity = (material as any).opacity || 1.0;
+        }
+      }
+    });
+    
+    this.fadeOutEffects.set(effectId, {
+      effect,
+      startTime: Date.now(),
+      duration: duration * 1000, // Convert to milliseconds
+      originalOpacity
+    });
+  }
+  
+  /**
+   * Update fade-out animations with professional easing
+   */
+  private updateFadeOutAnimations(): void {
+    const currentTime = Date.now();
+    
+    for (const [effectId, fadeData] of this.fadeOutEffects.entries()) {
+      const elapsed = currentTime - fadeData.startTime;
+      const progress = Math.min(elapsed / fadeData.duration, 1.0);
+      
+      if (progress >= 1.0) {
+        // Fade complete - remove effect
+        this.removeEffect(effectId);
+        this.fadeOutEffects.delete(effectId);
+        continue;
+      }
+      
+      // Professional easing curve (ease-out cubic with slight bounce)
+      const easedProgress = 1 - Math.pow(1 - progress, 3);
+      const currentOpacity = fadeData.originalOpacity * (1 - easedProgress);
+      
+      // Apply fade to all materials in the effect
+      fadeData.effect.traverse((child) => {
+        if (child instanceof THREE.Points || child instanceof THREE.Mesh) {
+          const material = child.material as THREE.Material;
+          if (material && 'opacity' in material) {
+            (material as any).opacity = currentOpacity;
+          }
+          if (Array.isArray(child.material)) {
+            child.material.forEach((mat: any) => {
+              if (mat.opacity !== undefined) {
+                mat.opacity = currentOpacity;
+              }
+            });
+          }
+        }
+      });
+    }
+  }
+
   public dispose(): void {
+    // Clear fade-out animations
+    this.fadeOutEffects.clear();
+    
     // Clean up all active effects
     for (const [id] of this.activeEffects) {
       this.removeEffect(id);
